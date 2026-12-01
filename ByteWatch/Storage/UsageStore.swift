@@ -117,10 +117,13 @@ final class UsageStore {
     func appUsage(for dayKey: String) -> [AppUsageRow] {
         queue.sync {
             let sql = """
-            SELECT process_key, display_name, bytes_in, bytes_out
+            SELECT display_name,
+                   SUM(bytes_in) AS bytes_in,
+                   SUM(bytes_out) AS bytes_out
             FROM app_day_usage
             WHERE day_key = ?
-            ORDER BY (bytes_in + bytes_out) DESC;
+            GROUP BY display_name
+            ORDER BY (SUM(bytes_in) + SUM(bytes_out)) DESC;
             """
             var statement: OpaquePointer?
             defer { sqlite3_finalize(statement) }
@@ -129,13 +132,12 @@ final class UsageStore {
 
             var rows: [AppUsageRow] = []
             while sqlite3_step(statement) == SQLITE_ROW {
-                let processKey = stringColumn(statement, 0)
-                let displayName = stringColumn(statement, 1)
-                let bytesIn = sqlite3_column_int64(statement, 2)
-                let bytesOut = sqlite3_column_int64(statement, 3)
+                let displayName = stringColumn(statement, 0)
+                let bytesIn = sqlite3_column_int64(statement, 1)
+                let bytesOut = sqlite3_column_int64(statement, 2)
                 rows.append(
                     AppUsageRow(
-                        processKey: processKey,
+                        processKey: displayName.lowercased(),
                         displayName: displayName,
                         bytesIn: bytesIn,
                         bytesOut: bytesOut

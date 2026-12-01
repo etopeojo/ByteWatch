@@ -53,8 +53,8 @@ enum NettopSampler {
             let pid = String(identity[identity.index(after: dot)...])
             guard !name.isEmpty, Int(pid) != nil else { continue }
 
-            let key = normalizedKey(for: name)
             let display = friendlyName(for: name)
+            let key = canonicalKey(for: display)
             let existing = samples[key] ?? (display, 0, 0)
             samples[key] = (display, existing.inn + bytesIn, existing.out + bytesOut)
         }
@@ -69,17 +69,15 @@ enum NettopSampler {
         }
     }
 
-    private static func normalizedKey(for name: String) -> String {
-        let cleaned = name
-            .replacingOccurrences(of: " Helper (", with: " Helper")
-            .replacingOccurrences(of: " Helper.", with: " Helper")
+    private static func canonicalKey(for displayName: String) -> String {
+        displayName
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return cleaned.lowercased()
+            .lowercased()
     }
 
     private static func friendlyName(for name: String) -> String {
         if name.hasPrefix("Google Chrome") { return "Google Chrome" }
-        if name.hasPrefix("Cursor Helper") { return "Cursor" }
+        if name == "Cursor" || name.hasPrefix("Cursor Helper") { return "Cursor" }
         if name.hasPrefix("Microsoft Teams") || name == "MSTeams" { return "Microsoft Teams" }
         if name.hasPrefix("Grok Bot") { return "Grok Bot" }
         if name == "aria2c" || name.hasPrefix("Motrix") { return "Motrix / aria2c" }

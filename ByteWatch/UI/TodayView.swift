@@ -42,6 +42,10 @@ struct TodayView: View {
     private var totals: some View {
         HStack(spacing: 12) {
             MetricCard(
+                title: "Total",
+                value: ByteFormat.string(monitor.rates.todayBytesIn + monitor.rates.todayBytesOut)
+            )
+            MetricCard(
                 title: "Downloaded",
                 value: ByteFormat.string(monitor.rates.todayBytesIn)
             )

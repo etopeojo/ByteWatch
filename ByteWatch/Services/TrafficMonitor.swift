@@ -24,8 +24,14 @@ final class TrafficMonitor: ObservableObject {
     private var previousInterfaceIn: UInt64?
     private var previousInterfaceOut: UInt64?
     private var lastSampleAt: Date?
+    private var panelVisible = false
 
-    private let sampleInterval: TimeInterval = 3
+    private let backgroundSampleInterval: TimeInterval = 3
+    private let panelSampleInterval: TimeInterval = 1
+
+    private var sampleInterval: TimeInterval {
+        panelVisible ? panelSampleInterval : backgroundSampleInterval
+    }
 
     init() {
         refreshFromStore()
@@ -35,12 +41,7 @@ final class TrafficMonitor: ObservableObject {
     func start() {
         guard timer == nil else { return }
         isSampling = true
-        timer = Timer.scheduledTimer(withTimeInterval: sampleInterval, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                self?.tick()
-            }
-        }
-        timer?.tolerance = 0.5
+        scheduleTimer()
         tick()
     }
 
@@ -48,6 +49,29 @@ final class TrafficMonitor: ObservableObject {
         timer?.invalidate()
         timer = nil
         isSampling = false
+    }
+
+    func setPanelVisible(_ visible: Bool) {
+        guard panelVisible != visible else { return }
+        panelVisible = visible
+        guard isSampling else { return }
+        scheduleTimer()
+        if visible {
+            tick()
+        }
+    }
+
+    private func scheduleTimer() {
+        timer?.invalidate()
+        let interval = sampleInterval
+        let newTimer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.tick()
+            }
+        }
+        newTimer.tolerance = min(0.2, interval * 0.2)
+        RunLoop.main.add(newTimer, forMode: .common)
+        timer = newTimer
     }
 
     func refreshFromStore() {
